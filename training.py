@@ -10,7 +10,7 @@ from sklearn.metrics import mean_absolute_error
 # -- CONFIG --
 INPUT_LEN = 30
 FORECAST_HORIZON = 30
-EPOCHS = 5
+EPOCHS = 40
 BATCH_SIZE = 32
 
 TRAIN_PATH = "output.csv"

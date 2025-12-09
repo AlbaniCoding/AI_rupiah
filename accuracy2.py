@@ -136,7 +136,7 @@ def regression_accuracy(y_true, y_pred):
     return accuracy, mape
 
 # Example usage:
-accuracy, mape = regression_accuracy(real_future, pred_future)
+accuracy, mape = regression_accuracy(true_values, predicted_values)
 
 print(f"MAPE: {mape:.2f}%")
 print(f"Estimated Accuracy: {accuracy:.2f}%")
