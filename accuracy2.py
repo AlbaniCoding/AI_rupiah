@@ -2,23 +2,34 @@ import numpy as np
 import pandas as pd
 import tensorflow as tf
 import matplotlib
-matplotlib.use("Qt5Agg") 
+matplotlib.use("Qt5Agg") #<---- Hanya kalo make linux, harus "pip install pyqt5" klo belum ada
 import matplotlib.pyplot as plt
 from sklearn.preprocessing import MinMaxScaler
 
-# ============================================================
-# CONFIG
-# ============================================================
-MODEL_PATH = "lstm_multi30x30.h5"
+print("Tahun: 2025")
+month_sample = int(input("Bulan (1-12): "))
+day_sample = int(input("Tanggal: "))
+
+def into_days(month, day):
+    m = month - 1
+    result = day - 1
+    while m != 0:
+        if m == 1:
+            result += 28
+        elif m % 2 == 0:
+            result += 31
+        else:
+            result += 30
+        m -= 1
+    return result
+
+MODEL_PATH = "AIrupiah.h5"
 TRAIN_PATH = "output.csv"
 TEST_PATH  = "Data Historis USD_IDR_2025.csv"
 
 INPUT_LEN = 30
 FORECAST_HORIZON = 30
 
-# ============================================================
-# LOAD + CLEAN
-# ============================================================
 def load_and_clean(path):
     df = pd.read_csv(path)
     df["Tanggal"] = pd.to_datetime(df["Tanggal"], dayfirst=True, errors="coerce")
@@ -35,9 +46,7 @@ def load_and_clean(path):
 df_train = load_and_clean(TRAIN_PATH)
 df_test  = load_and_clean(TEST_PATH)
 
-# ============================================================
-# SCALING
-# ============================================================
+#reformat dan masukin data
 scaler = MinMaxScaler((0,1))
 scaler.fit(df_train[["Close"]])
 
@@ -56,9 +65,7 @@ X_test,  y_test  = make_sequences(test_scaled)
 
 X_test = X_test.reshape(-1,INPUT_LEN,1).astype(np.float32)
 
-# ============================================================
-# LOAD MODEL (FIXED)
-# ============================================================
+#Buat ngeload
 model = tf.keras.models.load_model(
     MODEL_PATH,
     compile=False,
@@ -72,19 +79,15 @@ print("\nModel Loaded Successfully!\n")
 
 pred_scaled = model.predict(X_test)
 
-# ============================================================
-# INVERSE SCALE FUNCTION 🔥 (THIS FIXES YOUR ERROR)
-# ============================================================
+#fix dari gpt
 def inv_scale(x):
     return scaler.inverse_transform(x.reshape(-1,1)).flatten()
 
 pred_IDR  = np.array([inv_scale(p) for p in pred_scaled])
 actual_IDR = np.array([inv_scale(a) for a in y_test])
 
-# ============================================================
-# PLOT 1 — One Forecast Window
-# ============================================================
-sample = 1  # change to 1,2,3,4 etc.
+#plot prediksi 2025
+sample = into_days(month_sample, day_sample)
 
 past_prices = inv_scale(X_test[sample].flatten())
 pred_future = pred_IDR[sample]
@@ -100,9 +103,7 @@ plt.xlabel("Days"); plt.ylabel("IDR Price")
 plt.grid(); plt.legend()
 plt.show()
 
-# ============================================================
-# PLOT 2 — Full Test Output Overlay
-# ============================================================
+#perbandingan full
 plt.figure(figsize=(14,5))
 plt.plot(actual_IDR.flatten(), label="Actual")
 plt.plot(pred_IDR.flatten(), label="Predicted", alpha=0.7)
@@ -110,22 +111,7 @@ plt.title("Full Test Set — Actual vs Predicted")
 plt.ylabel("IDR"); plt.grid(); plt.legend()
 plt.show()
 
-def calculate_accuracy_with_tolerance(predicted, actual, tolerance=300):
-    # Ensure both lists have the same length
-    if len(predicted) != len(actual):
-        raise ValueError("The length of predicted and actual lists must be the same.")
-    
-    # Count the number of correct predictions within the tolerance
-    correct = sum([1 for p, a in zip(predicted, actual) if abs(p - a) <= tolerance])
-    
-    # Calculate accuracy
-    accuracy = correct / len(actual) * 100  # Accuracy as a percentage
-    return accuracy
-
-
-accuracy = calculate_accuracy_with_tolerance(pred_IDR.flatten(), actual_IDR.flatten())
-# print(f"Accuracy: {accuracy}%")
-
+#akurasi MAPE
 true_values= actual_IDR.flatten()
 predicted_values = pred_IDR.flatten()
 
@@ -135,7 +121,7 @@ def regression_accuracy(y_true, y_pred):
     accuracy = 100 - mape
     return accuracy, mape
 
-# Example usage:
+
 accuracy, mape = regression_accuracy(true_values, predicted_values)
 
 print(f"MAPE: {mape:.2f}%")
